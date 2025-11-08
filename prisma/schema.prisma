@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  firstName     String
+  lastName      String
+  password      String? // null si Google/Microsoft
+  provider      String // "local" | "google" | "microsoft"
+  role          String // "professional" | "teacher" | "student" | "family"
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  quizzes       Quiz[]
+  presentations  Presentation[]
+  subscriptions Subscription[]
+  results       Result[]
+  sessions      Session[]      @relation("UserSessions")
+  presentationSession  PresentationSession[]     @relation("UserPresentationSessions")
+}
+
+model Quiz {
+  id        String     @id @default(cuid())
+  title     String
+  theme     String?
+  userId    String
+  isDraft   Boolean    @default(true) // ✅ nouveau champ
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  questions Question[]
+  user      User       @relation(fields: [userId], references: [id])
+  sessions  Session[]
+  results   Result[]
+  gameSessions GameSession[]
+}
+
+model Presentation {
+  id        String     @id @default(cuid())
+  title     String
+  theme     String?
+  userId    String
+  isDraft   Boolean    @default(true) // ✅ nouveau champ
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  user      User       @relation(fields: [userId], references: [id])
+  presentationSessions  PresentationSession[]
+  presentationGameSessions PresentationGameSession[]
+}
+ 
+model Question {
+  id       String    @id @default(cuid())
+  type     String
+  question String
+  options  String[] // tableau de réponses
+  correct  Boolean[] // tableau de booléens
+  time     String
+  limit    String
+  quizId   String
+  quiz     Quiz      @relation(fields: [quizId], references: [id])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  quizId    String
+  quiz      Quiz      @relation(fields: [quizId], references: [id])
+  userId    String
+  user      User      @relation("UserSessions", fields: [userId], references: [id])
+  isActive  Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+}
+
+model PresentationSession {
+  id        String    @id @default(cuid())
+  presentationId    String
+  presentation      Presentation      @relation(fields: [presentationId], references: [id])
+  userId    String
+  user      User      @relation("UserPresentationSessions", fields: [userId], references: [id])
+  isActive  Boolean   @default(true)
+  startedAt DateTime  @default(now())
+  endedAt   DateTime?
+}
+
+model Result {
+  id        String   @id @default(cuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+}
+
+model SubscriptionPlan {
+  id          String   @id @default(cuid())
+  name        String   @unique        // Basique, Premium, Business, Étudiant, etc.
+  description String?
+  monthly     Float?                   // prix mensuel
+  yearly      Float?                   // prix annuel
+  features    String[]                 // liste des fonctionnalités
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  planId    String
+  startDate DateTime @default(now())
+  endDate   DateTime?
+  isActive  Boolean  @default(true)
+
+  user User @relation(fields: [userId], references: [id])
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+}
+
+model GameSession {
+  id        String   @id @default(cuid())
+  pin       String   @unique
+  quizId    String
+  hostId    String
+  mode      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  participants Participant[]
+  quiz        Quiz        @relation(fields: [quizId], references: [id])
+}
+
+model Participant {
+  id        String   @id @default(cuid())
+  name      String
+  score     Int      @default(0)
+  correctAnswers  Int           @default(0)   // ✅ nombre de réponses correctes
+  totalQuestions  Int           @default(0)   // ✅ total de questions posées
+  gameId    String
+  game      GameSession @relation(fields: [gameId], references: [id])
+}
+
+model PresentationGameSession {
+  id        String   @id @default(cuid())
+  pin       String   @unique
+  presentationId    String
+  hostId    String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  presentationParticipants PresentationParticipant[]
+  presentation        Presentation        @relation(fields: [presentationId], references: [id])
+}
+
+model PresentationParticipant {
+  id        String   @id @default(cuid())
+  name      String
+  presentationGameId    String
+  presentationGame      PresentationGameSession @relation(fields: [presentationGameId], references: [id])
+}
